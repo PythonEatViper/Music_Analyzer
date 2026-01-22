@@ -612,46 +612,30 @@ class SpectrogramModal {
     
     async loadAndGenerateSpectrogram(trackId, canvas, ctx) {
         try {
-            console.log('Loading audio for track:', trackId);
-            
             // Load audio file
             const audioUrl = `/api/tracks/${trackId}/play`;
             const response = await fetch(audioUrl);
-            
             if (!response.ok) {
                 throw new Error(`Failed to load audio: ${response.status}`);
             }
             
             const arrayBuffer = await response.arrayBuffer();
-            console.log('Audio loaded, size:', arrayBuffer.byteLength);
             
             // Create audio context
             this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
             this.audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
-            console.log('Audio decoded:', {
-                duration: this.audioBuffer.duration,
-                sampleRate: this.audioBuffer.sampleRate,
-                channels: this.audioBuffer.numberOfChannels
-            });
             
             // Generate spectrogram data
-            console.log('Generating spectrogram data...');
             this.spectrogramData = this.generateSpectrogramData(this.audioBuffer);
-            console.log('Spectrogram data generated:', {
-                numFrames: this.spectrogramData.numFrames,
-                numBins: this.spectrogramData.numBins
-            });
             
-            // Draw spectrogram
+            // Set up canvas
             this.container.innerHTML = '';
             this.container.appendChild(canvas);
-            this.drawSpectrogram();
             
-            // Reset zoom to fit
+            // Reset zoom to fit (this will also draw)
             this.resetZoom();
-            console.log('Spectrogram rendered successfully');
         } catch (error) {
-            console.error('Error in loadAndGenerateSpectrogram:', error);
+            console.error('Error generating spectrogram:', error);
             throw error;
         }
     }
@@ -722,25 +706,30 @@ class SpectrogramModal {
     }
     
     fft(input, size) {
-        // Efficient iterative FFT implementation
+        // Use Web Audio API's ScriptProcessorNode or OfflineAudioContext for FFT
+        // For now, use a working iterative FFT implementation
         const output = new Float32Array(size * 2);
         
-        // Copy input (real part, imag part is 0)
+        // Initialize with input data
         for (let i = 0; i < size && i < input.length; i++) {
             output[i * 2] = input[i];
             output[i * 2 + 1] = 0;
         }
+        // Zero-pad if needed
+        for (let i = input.length; i < size; i++) {
+            output[i * 2] = 0;
+            output[i * 2 + 1] = 0;
+        }
         
-        // Bit-reverse permutation
-        let j = 0;
-        for (let i = 1; i < size; i++) {
-            let bit = size >> 1;
-            for (; j & bit; bit >>= 1) {
-                j ^= bit;
+        // Bit-reverse permutation (fixed)
+        const log2n = Math.log2(size);
+        for (let i = 0; i < size; i++) {
+            let j = 0;
+            for (let k = 0; k < log2n; k++) {
+                j = (j << 1) | ((i >> k) & 1);
             }
-            j ^= bit;
-            
             if (i < j) {
+                // Swap
                 const tempReal = output[i * 2];
                 const tempImag = output[i * 2 + 1];
                 output[i * 2] = output[j * 2];
@@ -789,6 +778,7 @@ class SpectrogramModal {
         const width = this.canvas.width / dpr;
         const height = this.canvas.height / dpr;
         
+        // Clear canvas
         this.ctx.clearRect(0, 0, width, height);
         this.ctx.fillStyle = '#000';
         this.ctx.fillRect(0, 0, width, height);
@@ -797,80 +787,72 @@ class SpectrogramModal {
         const timeRange = this.maxDuration || duration;
         const trackDuration = this.trackDuration || duration;
         
-        // Calculate visible range based on zoom and pan
         const padding = 60;
         const drawAreaWidth = width - padding * 2;
-        const drawAreaHeight = height - padding - 30; // 30 for X-axis, padding for Y-axis
+        const drawAreaHeight = height - padding - 30;
         
-        // Calculate scale factors
-        const timeScale = drawAreaWidth / timeRange; // Pixels per second
-        const freqScale = drawAreaHeight / maxFreq; // Pixels per Hz
+        // Calculate scales: pixels per unit (with zoom)
+        const timeScale = (drawAreaWidth / timeRange) * this.zoomLevel;
+        const freqScale = (drawAreaHeight / maxFreq) * this.zoomLevel;
         
-        // Calculate which part of spectrogram to draw
-        const startTime = Math.max(0, -this.panX / (timeScale * this.zoomLevel));
-        const endTime = Math.min(timeRange, startTime + (drawAreaWidth / (timeScale * this.zoomLevel)));
-        
-        const startFreq = Math.max(0, -this.panY / (freqScale * this.zoomLevel));
-        const endFreq = Math.min(maxFreq, startFreq + (drawAreaHeight / (freqScale * this.zoomLevel)));
-        
-        // Find max magnitude for normalization
+        // Find global max magnitude
         let maxMagnitude = 0;
-        const startFrame = Math.floor((startTime / duration) * numFrames);
-        const endFrame = Math.ceil((endTime / duration) * numFrames);
-        const startBin = Math.floor((startFreq / maxFreq) * numBins);
-        const endBin = Math.ceil((endFreq / maxFreq) * numBins);
-        
-        for (let i = startFrame; i < endFrame && i < numFrames; i++) {
+        for (let i = 0; i < numFrames; i++) {
             if (data[i]) {
-                for (let j = startBin; j < endBin && j < numBins; j++) {
-                    if (data[i][j]) {
-                        maxMagnitude = Math.max(maxMagnitude, data[i][j]);
+                for (let j = 0; j < numBins; j++) {
+                    const mag = data[i][j];
+                    if (mag !== undefined && mag > maxMagnitude) {
+                        maxMagnitude = mag;
                     }
                 }
             }
         }
         
-        // Draw spectrogram
-        const pixelWidth = (timeScale * this.zoomLevel) * (duration / numFrames);
-        const pixelHeight = (freqScale * this.zoomLevel) * (maxFreq / numBins);
+        if (maxMagnitude === 0) {
+            this.drawAxes();
+            return;
+        }
         
-        for (let i = startFrame; i < endFrame && i < numFrames; i++) {
-            if (data[i]) {
-                const time = (i / numFrames) * duration;
-                // Only draw if within track duration
-                if (time <= trackDuration) {
-                    const x = padding + (time * timeScale * this.zoomLevel) + this.panX;
-                    
-                    for (let j = startBin; j < endBin && j < numBins; j++) {
-                        if (data[i][j]) {
-                            const freq = (j / numBins) * maxFreq;
-                            const y = padding + drawAreaHeight - (freq * freqScale * this.zoomLevel) - this.panY;
-                            
-                            const magnitude = data[i][j];
-                            const normalized = Math.log10(1 + magnitude / maxMagnitude * 9); // Log scale
-                            
-                            // Color mapping (similar to librosa's default)
-                            const hue = (1 - normalized) * 240; // Blue to red
-                            const saturation = 0.8;
-                            const lightness = 0.3 + normalized * 0.5;
-                            
-                            this.ctx.fillStyle = `hsl(${hue}, ${saturation * 100}%, ${lightness * 100}%)`;
-                            this.ctx.fillRect(x, y, Math.max(1, pixelWidth), Math.max(1, pixelHeight));
-                        }
-                    }
-                }
+        // Draw all frames
+        const frameWidth = Math.max(1, timeScale * (duration / numFrames));
+        const binHeight = Math.max(1, freqScale * (maxFreq / numBins));
+        
+        for (let i = 0; i < numFrames; i++) {
+            if (!data[i]) continue;
+            
+            const time = (i / numFrames) * duration;
+            if (time > trackDuration) break;
+            
+            // X: time * scale + pan + padding
+            const x = padding + (time * timeScale) + this.panX;
+            
+            for (let j = 0; j < numBins; j++) {
+                const magnitude = data[i][j];
+                if (magnitude === undefined || magnitude === 0) continue;
+                
+                const freq = (j / numBins) * maxFreq;
+                // Y: 0Hz at bottom, maxFreq at top (inverted)
+                const y = padding + drawAreaHeight - (freq * freqScale) - this.panY;
+                
+                // Normalize and color
+                const normalized = Math.log10(1 + (magnitude / maxMagnitude) * 9);
+                const hue = (1 - normalized) * 240;
+                const saturation = 0.8;
+                const lightness = 0.3 + normalized * 0.5;
+                
+                this.ctx.fillStyle = `hsl(${hue}, ${saturation * 100}%, ${lightness * 100}%)`;
+                this.ctx.fillRect(x, y, frameWidth, binHeight);
             }
         }
         
-        // Fill black area after track ends
+        // Fill black after track ends
         if (trackDuration < timeRange) {
-            const trackEndX = padding + (trackDuration * timeScale * this.zoomLevel) + this.panX;
-            const maxEndX = padding + (timeRange * timeScale * this.zoomLevel) + this.panX;
+            const trackEndX = padding + (trackDuration * timeScale) + this.panX;
+            const maxEndX = padding + (timeRange * timeScale) + this.panX;
             this.ctx.fillStyle = '#000';
             this.ctx.fillRect(trackEndX, padding, maxEndX - trackEndX, drawAreaHeight);
         }
         
-        // Draw axes
         this.drawAxes();
     }
     
@@ -987,30 +969,30 @@ class SpectrogramModal {
     }
     
     resetZoom() {
-        // Reset to fit full time range in canvas (100% = full view)
-        if (this.spectrogramData && this.canvas) {
-            const dpr = window.devicePixelRatio || 1;
-            const width = this.canvas.width / dpr;
-            const height = this.canvas.height / dpr;
-            
-            const timeRange = this.maxDuration || this.trackDuration || 1;
-            const maxFreq = this.spectrogramData.maxFreq;
-            const padding = 60;
-            
-            const drawAreaWidth = width - padding * 2;
-            const drawAreaHeight = height - padding - 30;
-            
-            const scaleX = drawAreaWidth / timeRange;
-            const scaleY = drawAreaHeight / maxFreq;
-            this.zoomLevel = Math.min(scaleX, scaleY) * 0.95; // 0.95 for some padding
-        } else {
+        if (!this.spectrogramData || !this.canvas) {
             this.zoomLevel = 1;
+            this.panX = 0;
+            this.panY = 0;
+            return;
         }
+        
+        const dpr = window.devicePixelRatio || 1;
+        const width = this.canvas.width / dpr;
+        const height = this.canvas.height / dpr;
+        const timeRange = this.maxDuration || this.spectrogramData.duration;
+        const maxFreq = this.spectrogramData.maxFreq;
+        const padding = 60;
+        
+        const drawAreaWidth = width - padding * 2;
+        const drawAreaHeight = height - padding - 30;
+        
+        const scaleX = drawAreaWidth / timeRange;
+        const scaleY = drawAreaHeight / maxFreq;
+        this.zoomLevel = Math.min(scaleX, scaleY) * 0.9;
+        
         this.panX = 0;
         this.panY = 0;
-        if (this.spectrogramData && this.ctx && this.canvas) {
-            this.drawSpectrogram();
-        }
+        this.drawSpectrogram();
         this.updateZoomDisplay();
     }
     
