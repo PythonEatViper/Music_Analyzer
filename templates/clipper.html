@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Clipper - Music Tools</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <nav class="breadcrumb">
+                <a href="{{ url_for('index') }}">Music Tools</a> / <span>Audio Clipper</span>
+            </nav>
+            <h1>✂️ Audio Clipper</h1>
+            <p class="subtitle">Upload an audio file and clip it to your desired range</p>
+        </header>
+
+        <main>
+            <!-- File Upload Section -->
+            <section class="card" id="upload-section">
+                <h2>1. Upload Audio File</h2>
+                <div class="upload-area" id="upload-area">
+                    <input type="file" id="file-input" accept="audio/*" hidden>
+                    <div class="upload-content">
+                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <p>Click to upload or drag and drop</p>
+                        <p class="upload-hint">Supports: MP3, M4A, WAV, OGG, FLAC</p>
+                    </div>
+                </div>
+                <div id="file-info" class="file-info hidden"></div>
+            </section>
+
+            <!-- Audio Player Section -->
+            <section class="card hidden" id="player-section">
+                <h2>2. Preview & Select Range</h2>
+                <div class="audio-controls">
+                    <audio id="audio-player" controls></audio>
+                    <div class="time-display">
+                        <span id="current-time">0:00</span>
+                        <span id="total-time">0:00</span>
+                    </div>
+                </div>
+                
+                <div class="range-selector">
+                    <label for="start-time">Start Time (seconds):</label>
+                    <input type="number" id="start-time" step="0.1" min="0" value="0">
+                    <button class="btn btn-secondary" id="set-start-btn">Set from current position</button>
+                </div>
+                
+                <div class="range-selector">
+                    <label for="end-time">End Time (seconds):</label>
+                    <input type="number" id="end-time" step="0.1" min="0" value="0">
+                    <button class="btn btn-secondary" id="set-end-btn">Set from current position</button>
+                </div>
+
+                <div class="range-visualization">
+                    <div class="range-bar">
+                        <div class="range-fill" id="range-fill"></div>
+                        <div class="range-handle start-handle" id="start-handle"></div>
+                        <div class="range-handle end-handle" id="end-handle"></div>
+                    </div>
+                    <div class="range-labels">
+                        <span id="range-start-label">0:00</span>
+                        <span id="range-end-label">0:00</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Clip Section -->
+            <section class="card hidden" id="clip-section">
+                <h2>3. Clip Audio</h2>
+                <button class="btn btn-primary" id="clip-btn">Clip Audio</button>
+                <div id="clip-status" class="status-message hidden"></div>
+            </section>
+
+            <!-- Download Section -->
+            <section class="card hidden" id="download-section">
+                <h2>4. Download</h2>
+                <div id="download-info" class="download-info"></div>
+                <button class="btn btn-success" id="download-btn">Download Clipped Audio</button>
+            </section>
+        </main>
+
+        <footer>
+            <p>Music Tools v1.0</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/clipper.js') }}"></script>
+</body>
+</html>
+
+

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Tools</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎵 Music Tools</h1>
+            <p class="subtitle">Audio processing and track generation</p>
+        </header>
+        
+        <!-- Tab Navigation -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="clipper">
+                <span class="tab-icon">✂️</span>
+                <span class="tab-label">MP3 Clipper</span>
+            </button>
+            <button class="tab-btn" data-tab="add-track">
+                <span class="tab-icon">➕</span>
+                <span class="tab-label">Add Track</span>
+            </button>
+        </div>
+        
+        <!-- Tab Content Panels -->
+        <div class="tab-content active" id="clipper-tab">
+            <div class="card">
+                <h2>Upload & Clip Audio</h2>
+                
+                <!-- File Upload Section -->
+                <section class="upload-section">
+                    <div class="upload-area" id="upload-area">
+                        <input type="file" id="file-input" accept="audio/*" hidden>
+                        <div class="upload-content">
+                            <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p>Click to upload or drag and drop</p>
+                            <p class="upload-hint">Supports: MP3, M4A, WAV, OGG, FLAC</p>
+                        </div>
+                    </div>
+                    <div id="file-info" class="file-info hidden"></div>
+                </section>
+                
+                <!-- Audio Player Section -->
+                <section class="player-section hidden" id="player-section">
+                    <h3>Preview & Select Range</h3>
+                    <div class="audio-controls">
+                        <audio id="audio-player" controls></audio>
+                        <div class="time-display">
+                            <span id="current-time">0:00</span>
+                            <span id="total-time">0:00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="range-selector">
+                        <label for="start-time">Start Time (seconds):</label>
+                        <input type="number" id="start-time" step="0.1" min="0" value="0">
+                        <button class="btn btn-secondary" id="set-start-btn">Set from current position</button>
+                    </div>
+                    
+                    <div class="range-selector">
+                        <label for="end-time">End Time (seconds):</label>
+                        <input type="number" id="end-time" step="0.1" min="0" value="0">
+                        <button class="btn btn-secondary" id="set-end-btn">Set from current position</button>
+                    </div>
+                    
+                    <div class="range-visualization">
+                        <div class="range-bar">
+                            <div class="range-fill" id="range-fill"></div>
+                            <div class="range-handle start-handle" id="start-handle"></div>
+                            <div class="range-handle end-handle" id="end-handle"></div>
+                        </div>
+                        <div class="range-labels">
+                            <span id="range-start-label">0:00</span>
+                            <span id="range-end-label">0:00</span>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-primary" id="clip-btn">Clip Audio</button>
+                    <div id="clip-status" class="status-message hidden"></div>
+                </section>
+            </div>
+        </div>
+        
+        <div class="tab-content" id="add-track-tab">
+            <div class="card">
+                <h2>Add New Track</h2>
+                <div class="upload-area" id="add-track-upload-area">
+                    <input type="file" id="add-track-file-input" accept="audio/*" hidden>
+                    <div class="upload-content">
+                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <p>Upload an audio file to add to your library</p>
+                        <p class="upload-hint">Supports: MP3, M4A, WAV, OGG, FLAC</p>
+                    </div>
+                </div>
+                <div id="add-track-status" class="status-message hidden"></div>
+            </div>
+        </div>
+        
+        <!-- Tracks Library -->
+        <section class="tracks-library">
+            <div class="tracks-header">
+                <h2>Your Tracks</h2>
+                <button class="btn-refresh" id="refresh-tracks-btn" title="Refresh tracks">🔄</button>
+            </div>
+            <div id="tracks-container" class="tracks-list">
+                <div class="tracks-empty">
+                    <p>No tracks yet. Upload or generate a track to get started!</p>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Info Panel (Slides from right) -->
+        <div class="info-panel" id="info-panel">
+            <div class="info-panel-header">
+                <h3 id="info-panel-title">Track Details</h3>
+                <button class="info-close-btn" id="info-close" title="Close">×</button>
+            </div>
+            <div class="info-panel-content">
+                <div class="info-section">
+                    <h4>Spectrogram</h4>
+                    <div class="spectrum-full-view" id="spectrum-full-view">
+                        <img id="spectrum-image" src="" alt="Full spectrogram">
+                    </div>
+                </div>
+                
+                <div class="info-section">
+                    <h4>Audio Properties</h4>
+                    <div class="info-properties" id="audio-properties">
+                        <div class="info-item">
+                            <span class="info-label">Duration:</span>
+                            <span class="info-value" id="info-duration">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Sample Rate:</span>
+                            <span class="info-value" id="info-sample-rate">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Format:</span>
+                            <span class="info-value" id="info-format">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Channels:</span>
+                            <span class="info-value" id="info-channels">-</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="info-section">
+                    <h4>Frequency Analysis</h4>
+                    <div class="info-properties" id="frequency-analysis">
+                        <div class="info-item">
+                            <span class="info-label">Peak Frequency:</span>
+                            <span class="info-value" id="info-peak-freq">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Frequency Range:</span>
+                            <span class="info-value" id="info-freq-range">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">RMS Level:</span>
+                            <span class="info-value" id="info-rms">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Overlay for mobile -->
+        <div class="info-overlay" id="info-overlay"></div>
+        
+        <!-- Spectrogram Modal -->
+        <div class="spectrogram-modal" id="spectrogram-modal">
+            <div class="modal-overlay"></div>
+            <div class="modal-content spectrogram-modal-content">
+                <div class="modal-header">
+                    <h3 class="modal-title">
+                        <span class="modal-icon">📊</span>
+                        <span>Spectrogram: <span id="spectrogram-modal-track-name">Track Name</span></span>
+                    </h3>
+                    <div class="spectrogram-controls">
+                        <button class="btn-zoom btn-zoom-out" id="zoom-out-btn" title="Zoom Out">−</button>
+                        <span class="zoom-level" id="zoom-level">100%</span>
+                        <button class="btn-zoom btn-zoom-in" id="zoom-in-btn" title="Zoom In">+</button>
+                        <button class="btn-reset-zoom" id="reset-zoom-btn" title="Reset Zoom">Reset</button>
+                    </div>
+                    <button class="modal-close" id="spectrogram-modal-close">×</button>
+                </div>
+                <div class="modal-body spectrogram-modal-body">
+                    <div id="spectrogram-wavesurfer-container"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Code Editor Modal -->
+        <div class="code-editor-modal" id="code-editor-modal">
+            <div class="modal-overlay"></div>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 class="modal-title">
+                        <span class="modal-icon">📝</span>
+                        <span>Edit Code: <span id="modal-track-name">Track Name</span></span>
+                    </h3>
+                    <button class="modal-close" id="modal-close">×</button>
+                </div>
+                
+                <div class="modal-body">
+                    <div class="code-editor-container">
+                        <textarea id="code-editor" class="code-editor-fallback" placeholder="# Python code editor&#10;# Write your code here...&#10;&#10;import numpy as np&#10;from scipy.io import wavfile&#10;&#10;# Your code here"></textarea>
+                    </div>
+                    
+                    <div class="editor-toolbar">
+                        <select class="template-select" id="template-select">
+                            <option value="">Select Template...</option>
+                            <option value="atmospheric_brick">Atmospheric Brick</option>
+                            <option value="sine_wave">Sine Wave</option>
+                            <option value="noise">White Noise</option>
+                        </select>
+                        <button class="btn-editor btn-load-template" id="load-template-btn">Load Template</button>
+                        <button class="btn-editor btn-run-code" id="run-code-btn">▶ Run Code</button>
+                        <button class="btn-editor btn-save-code" id="save-code-btn">💾 Save Code</button>
+                    </div>
+                    
+                    <div class="output-console">
+                        <div class="console-header">
+                            <span>Output Console</span>
+                            <button class="btn-clear-console" id="clear-console-btn">Clear</button>
+                        </div>
+                        <div class="console-content" id="console-output">
+                            <div class="console-message info">Ready to execute code...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/clipper.js') }}"></script>
+</body>
+</html>
